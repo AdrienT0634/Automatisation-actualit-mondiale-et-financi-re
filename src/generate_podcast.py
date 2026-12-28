@@ -76,22 +76,25 @@ def generate_jingle_wav(wav_path: Path, duration_sec: float = 2.6, sample_rate: 
 async def _synthesize_edge_tts_turns(turns: list[tuple[str, str]], tmp_dir: Path) -> list[Path]:
     import edge_tts
 
-    segment_files: list[Path] = []
-    for idx, (speaker, text) in enumerate(turns):
+    sem = asyncio.Semaphore(4)
+
+    async def synth_one(idx: int, speaker: str, text: str) -> Path:
         voice = VOICE_CLAIRE if speaker == "Claire" else VOICE_THOMAS
         out_file = tmp_dir / f"turn_{idx:04d}.mp3"
-        communicate = edge_tts.Communicate(text=text, voice=voice, rate="+2%")
-        await communicate.save(str(out_file))
-        segment_files.append(out_file)
-    return segment_files
+        async with sem:
+            communicate = edge_tts.Communicate(text=text, voice=voice, rate="+2%")
+            await communicate.save(str(out_file))
+        return out_file
+
+    tasks = [synth_one(idx, speaker, text) for idx, (speaker, text) in enumerate(turns)]
+    return list(await asyncio.gather(*tasks))
 
 
 def concat_audio_to_mp3(input_paths: list[Path], output_mp3: Path, pause_ms: int = 240) -> float:
-    """Assemble des segments audio et les encode en MP3 128 kbps stéréo 44.1 kHz via PyAV."""
+    """Assemble des segments audio (formats variés WAV/MP3) en MP3 128 kbps stéréo 44.1 kHz via PyAV."""
     output_mp3.parent.mkdir(parents=True, exist_ok=True)
     target_rate = 44100
     target_layout = "stereo"
-    resampler = av.AudioResampler(format="s16p", layout=target_layout, rate=target_rate)
 
     out_container = av.open(str(output_mp3), mode="w")
     out_stream = out_container.add_stream("libmp3lame", rate=target_rate, layout=target_layout)
@@ -116,23 +119,25 @@ def concat_audio_to_mp3(input_paths: list[Path], output_mp3: Path, pause_ms: int
                 out_container.mux(pkt)
             remaining -= cur
 
-    for idx, src_path in enumerate(input_paths):
+    valid_paths = [p for p in input_paths if p.exists() and p.stat().st_size > 0]
+    for idx, src_path in enumerate(valid_paths):
+        resampler = av.AudioResampler(format="s16p", layout=target_layout, rate=target_rate)
         in_container = av.open(str(src_path))
         for frame in in_container.decode(audio=0):
+            frame.pts = None
             for resampled in resampler.resample(frame):
                 resampled.pts = total_samples
                 total_samples += resampled.samples
                 for pkt in out_stream.encode(resampled):
                     out_container.mux(pkt)
+        for resampled in resampler.resample(None):
+            resampled.pts = total_samples
+            total_samples += resampled.samples
+            for pkt in out_stream.encode(resampled):
+                out_container.mux(pkt)
         in_container.close()
-        if idx < len(input_paths) - 1:
+        if idx < len(valid_paths) - 1:
             emit_silence(silence_samples)
-
-    for resampled in resampler.resample(None):
-        resampled.pts = total_samples
-        total_samples += resampled.samples
-        for pkt in out_stream.encode(resampled):
-            out_container.mux(pkt)
 
     for pkt in out_stream.encode(None):
         out_container.mux(pkt)
