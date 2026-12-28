@@ -1,0 +1,9 @@
+google-genai>=3.8.0
+edge-tts>=7.0.0
+feedparser>=6.0.11
+yfinance>=0.2.50
+beautifulsoup4>=4.12.3
+requests>=2.32.3
+pillow>=11.0.0
+av>=14.0.0
+mutagen>=1.47.0

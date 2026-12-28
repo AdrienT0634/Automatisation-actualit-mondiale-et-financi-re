@@ -1,0 +1,52 @@
+name: La Matinale Éco & Monde (Quotidienne)
+
+on:
+  schedule:
+    # 05:30 UTC = 06:30 CET (hiver) / 07:30 CEST (été) à Paris
+    - cron: "30 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  daily-briefing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Configurer Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dépendances Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Générer la pochette si absente
+        run: |
+          test -f docs/cover.png || python scripts/make_cover.py
+
+      - name: Exécuter la matinale (News + Bourse + Podcast MP3 + RSS + E-mail)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          RECIPIENT_EMAIL: ${{ secrets.RECIPIENT_EMAIL }}
+          PODCAST_BASE_URL: ${{ vars.PODCAST_BASE_URL || 'https://adrient0634.github.io/Automatisation-actualit-mondiale-et-financi-re' }}
+          YOUTUBE_MUSIC_PODCAST_URL: ${{ vars.YOUTUBE_MUSIC_PODCAST_URL }}
+        run: |
+          python src/main.py
+
+      - name: Publier le flux RSS et le nouvel épisode sur GitHub Pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/
+          if ! git diff --cached --quiet; then
+            git commit -m "Édition matinale du $(date +%Y-%m-%d)"
+            git push
+          fi
