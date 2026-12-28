@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" version="2.0">
+  <channel>
+    <title>La Matinale Éco &amp; Monde</title>
+    <link>https://adrient0634.github.io/Automatisation-actualit-mondiale-et-financi-re</link>
+    <language>fr-fr</language>
+    <description>Chaque matin à 7h, votre briefing audio de 8 minutes en français : l'essentiel de l'actualité en France et dans le monde de la veille, les tendances des marchés boursiers et les principaux indicateurs à surveiller.</description>
+    <atom:link href="https://adrient0634.github.io/Automatisation-actualit-mondiale-et-financi-re/feed.xml" rel="self" type="application/rss+xml" />
+    <itunes:author>La Matinale Automatisée</itunes:author>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:type>episodic</itunes:type>
+    <itunes:image href="https://adrient0634.github.io/Automatisation-actualit-mondiale-et-financi-re/cover.png" />
+    <itunes:owner>
+      <itunes:name>La Matinale Automatisée</itunes:name>
+      <itunes:email>adrien.tissie@gmail.com</itunes:email>
+    </itunes:owner>
+    <itunes:category text="News">
+      <itunes:category text="Daily News" />
+    </itunes:category>
+    <itunes:category text="Business">
+      <itunes:category text="Investing" />
+    </itunes:category>
+    <image>
+      <url>https://adrient0634.github.io/Automatisation-actualit-mondiale-et-financi-re/cover.png</url>
+      <title>La Matinale Éco &amp; Monde</title>
+      <link>https://adrient0634.github.io/Automatisation-actualit-mondiale-et-financi-re</link>
+    </image>
+    <item>
+      <title>Édition du 2026-12-28 — Frappes américaines à Cuba, fin du BHV et marchés mitigés</title>
+      <description>Édition du 28 décembre 2026 : frappes américaines sur Cuba et réactions de l'ONU, bilan en Ukraine et au Moyen-Orient, fermeture définitive du BHV parisien et relocalisation du paracétamol français. Côté marchés, une séance mitigée entre hausses européennes et replis à Wall Street et Tokyo, sous la pression des taux américains à 5,05 % et du dossier Nvidia.</description>
+      <pubDate>Mon, 28 Dec 2026 19:25:43 +0100</pubDate>
+      <guid isPermaLink="false">matinale-2026-12-28</guid>
+      <enclosure url="https://adrient0634.github.io/Automatisation-actualit-mondiale-et-financi-re/episodes/matinale-2026-12-28.mp3" length="9363020" type="audio/mpeg" />
+      <itunes:duration>09:40</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+      <itunes:summary>Édition du 28 décembre 2026 : frappes américaines sur Cuba et réactions de l'ONU, bilan en Ukraine et au Moyen-Orient, fermeture définitive du BHV parisien et relocalisation du paracétamol français. Côté marchés, une séance mitigée entre hausses européennes et replis à Wall Street et Tokyo, sous la pression des taux américains à 5,05 % et du dossier Nvidia.</itunes:summary>
+    </item>
+  </channel>
+</rss>
