@@ -50,35 +50,58 @@ Objectif strict :
 
 
 def generate_with_gemini(context: dict[str, Any], model: str = "gemini-helium") -> BriefingOutput:
+    import time
     from google import genai
 
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY manquant dans les variables d'environnement.")
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options={"timeout": 120_000})
     prompt = (
         f"Voici les données collectées pour l'édition du {context['edition_date']} "
         f"(actualités de la veille : {context['yesterday_date']}).\n\n"
         f"Données JSON :\n{json.dumps(context, ensure_ascii=False, indent=2)}"
     )
 
-    interaction = client.interactions.create(
-        model=model,
-        system_instruction=SYSTEM_PROMPT,
-        input=prompt,
-        generation_config={"temperature": 0.3},
-        response_format={
-            "type": "text",
-            "mime_type": "application/json",
-            "schema": BriefingOutput.model_json_schema(),
-        },
-        store=False,
-    )
-    if not interaction.output_text:
-        raise RuntimeError("Réponse vide de Gemini Interactions API.")
-    return BriefingOutput.model_validate_json(interaction.output_text)
+    fallback_models = [
+        "gemini-helium",
+        "gemini-4-hydrogen",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+    ]
+    candidate_models = [model] + [m for m in fallback_models if m != model]
+    last_error: Exception | None = None
 
+    for attempt in range(1, 3):
+        for candidate_model in candidate_models:
+            try:
+                print(f"    -> Tentative Gemini ({candidate_model}, passe {attempt}/2)...")
+                interaction = client.interactions.create(
+                    model=candidate_model,
+                    system_instruction=SYSTEM_PROMPT,
+                    input=prompt,
+                    generation_config={"temperature": 0.3},
+                    response_format={
+                        "type": "text",
+                        "mime_type": "application/json",
+                        "schema": BriefingOutput.model_json_schema(),
+                    },
+                    store=False,
+                )
+                if not interaction.output_text:
+                    raise RuntimeError(f"Réponse vide de Gemini ({candidate_model}).")
+                briefing = BriefingOutput.model_validate_json(interaction.output_text)
+                print(f"    ✓ Briefing généré avec {candidate_model}")
+                return briefing
+            except Exception as exc:
+                last_error = exc
+                print(f"    ⚠️ Échec sur {candidate_model} : {exc}")
+        if attempt == 1:
+            print("    ⏳ Pause de 15s avant une seconde tentative sur la liste des modèles...")
+            time.sleep(15)
+
+    raise RuntimeError(f"Tous les modèles Gemini ont échoué : {last_error}") from last_error
 
 def md_to_simple_html(text: str) -> str:
     """Convertit un sous-ensemble propre de Markdown en HTML compatible Gmail (CSS inline)."""
