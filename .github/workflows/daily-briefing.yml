@@ -2,8 +2,10 @@ name: La Matinale Éco & Monde (Quotidienne)
 
 on:
   schedule:
-    # 05:30 UTC = 06:30 CET (hiver) / 07:30 CEST (été) à Paris
-    - cron: "30 5 * * *"
+    # Minute hors pic (:47) pour éviter les crons ignorés par GitHub à :00 / :30
+    # 02:47 UTC = 04:47 Paris (été, UTC+2) | 03:47 UTC = 04:47 Paris (hiver, UTC+1)
+    - cron: "47 2 * * *"
+    - cron: "47 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -16,21 +18,45 @@ jobs:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
 
+      - name: Vérifier l'heure locale de Paris et éviter les doublons
+        id: check_time
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          else
+            PARIS_HOUR=$(TZ="Europe/Paris" date +%H)
+            TODAY=$(TZ="Europe/Paris" date +%Y-%m-%d)
+            echo "Heure à Paris : ${PARIS_HOUR}h (édition ${TODAY})"
+            if [ -f "docs/episodes/matinale-${TODAY}.mp3" ]; then
+              echo "Édition du ${TODAY} déjà publiée, arrêt."
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+            elif [ "$PARIS_HOUR" = "04" ] || [ "$PARIS_HOUR" = "05" ]; then
+              echo "should_run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "Hors créneau 04h-05h Paris, arrêt."
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
       - name: Configurer Python 3.12
+        if: steps.check_time.outputs.should_run == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Installer les dépendances Python
+        if: steps.check_time.outputs.should_run == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Générer la pochette si absente
+        if: steps.check_time.outputs.should_run == 'true'
         run: |
           test -f docs/cover.png || python scripts/make_cover.py
 
       - name: Exécuter la matinale (News + Bourse + Podcast MP3 + RSS + E-mail)
+        if: steps.check_time.outputs.should_run == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
@@ -42,11 +68,12 @@ jobs:
           python src/main.py
 
       - name: Publier le flux RSS et le nouvel épisode sur GitHub Pages
+        if: steps.check_time.outputs.should_run == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add docs/
           if ! git diff --cached --quiet; then
-            git commit -m "Édition matinale du $(date +%Y-%m-%d)"
+            git commit -m "Édition matinale du $(TZ='Europe/Paris' date +%Y-%m-%d)"
             git push
           fi
