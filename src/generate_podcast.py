@@ -18,30 +18,51 @@ VOICE_CLAIRE = os.environ.get("TTS_VOICE_CLAIRE", "fr-FR-VivienneMultilingualNeu
 VOICE_THOMAS = os.environ.get("TTS_VOICE_THOMAS", "fr-FR-HenriNeural")
 
 
-def parse_dialogue(script: str) -> list[tuple[str, str]]:
-    """Découpe le script en tours (speaker, texte)."""
-    turns: list[tuple[str, str]] = []
-    current_speaker = "Claire"
-    buffer: list[str] = []
+def _clean_spoken_text(text: str) -> str:
+    """Nettoie le texte destiné au TTS (supprime markdown, didascalies et étiquettes résiduelles)."""
+    text = re.sub(r"\[[^\]]{1,80}\]", " ", text)
+    text = re.sub(r"[*_`#]+", "", text)
+    text = re.sub(r"^(?:Claire|Thomas)\s*[:\-–—]\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
 
+
+def parse_dialogue(script: str) -> list[tuple[str, str]]:
+    """Découpe le script en tours (speaker, texte) sans jamais lire 'Claire:' ou 'Thomas:'."""
+    cleaned_lines: list[str] = []
     for raw_line in script.splitlines():
         line = raw_line.strip()
         if not line:
             continue
-        match = re.match(r"^(Claire|Thomas)\s*:\s*(.+)$", line, flags=re.IGNORECASE)
-        if match:
-            if buffer:
-                turns.append((current_speaker, " ".join(buffer).strip()))
-                buffer.clear()
-            current_speaker = match.group(1).capitalize()
-            buffer.append(match.group(2).strip())
-        else:
-            buffer.append(line)
+        if re.match(r"^[-=_]{3,}$", line):
+            continue
+        if re.match(
+            r"^(?:#+\s*)?(?:\*\*)?(?:chapitre|partie|section|séquence|intro(?:duction)?|outro|conclusion)\b.{0,80}$",
+            line,
+            flags=re.IGNORECASE,
+        ) and not re.match(r"^(?:Claire|Thomas)\s*:", line, flags=re.IGNORECASE):
+            continue
+        cleaned_lines.append(line)
 
-    if buffer:
-        turns.append((current_speaker, " ".join(buffer).strip()))
+    full_text = "\n".join(cleaned_lines)
+    pattern = re.compile(
+        r"(?:^|(?<=\n)|(?<=\s))[-*•#>\s]*(?:\*\*|__)?(Claire|Thomas)(?:\*\*|__)?\s*:(?:\s*)",
+        flags=re.IGNORECASE,
+    )
+    parts = pattern.split(full_text)
+
+    turns: list[tuple[str, str]] = []
+    leading = _clean_spoken_text(parts[0])
+    if leading:
+        turns.append(("Claire", leading))
+
+    for i in range(1, len(parts) - 1, 2):
+        speaker = parts[i].capitalize()
+        spoken = _clean_spoken_text(parts[i + 1])
+        if spoken:
+            turns.append((speaker, spoken))
+
     return turns
-
 
 def generate_jingle_wav(wav_path: Path, duration_sec: float = 2.6, sample_rate: int = 24000) -> None:
     """Génère un court jingle acoustique doux (accord majeur arpégé) sans dépendance externe."""
